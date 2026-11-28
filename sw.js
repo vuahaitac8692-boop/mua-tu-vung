@@ -1,4 +1,4 @@
-const CACHE = 'vocabulary-rain-v12';
+const CACHE = 'vocabulary-rain-v14';
 const CORE = [
   './', './index.html', './style.css', './app.js', './config.js',
   './data/vocabulary.json', './manifest.webmanifest'

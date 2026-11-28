@@ -8,7 +8,31 @@ function fromJSON(x){return {word:String(x.tuVung??x.word??'').trim(),pos:String
 async function loadVocab(){try{let data;if(API&&!API.includes('YOUR-WORKER')){try{data=(await api('/api/vocab')).items}catch(_){}}if(!data){const r=await fetch('./data/vocabulary.json?'+Date.now());if(!r.ok)throw Error('Không tải được vocabulary.json');data=await r.json()}vocab=data.map(fromJSON).filter(x=>x.word&&x.meaning);$('vocabCount').textContent=vocab.length+' từ';renderVocab();$('wordCount').textContent=vocab.length+' từ trong kho';return true}catch(e){toast('Không tải được kho từ vựng: '+e.message);return false}}
 function switchView(id){document.querySelectorAll('.view').forEach(v=>v.classList.toggle('active-view',v.id===id));document.querySelectorAll('.nav-btn').forEach(b=>b.classList.toggle('active',b.dataset.view===id));if(id==='leaderView')loadLeaderboard();if(id==='adminView'){loadVocab();syncAdminUI()}}
 document.querySelectorAll('.nav-btn').forEach(b=>b.addEventListener('click',()=>switchView(b.dataset.view)));
-function speak(word){if(!('speechSynthesis'in window))return;window.speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(word);u.lang='en-US';u.rate=.92;window.speechSynthesis.speak(u)}
+let speechPrimed=false;
+function prepareSpeech(){
+ if(!('speechSynthesis'in window)||typeof SpeechSynthesisUtterance==='undefined')return;
+ try{
+  const synth=window.speechSynthesis;
+  synth.getVoices();
+  // Prime iOS Safari's speech engine during the user's tap on Start.
+  const primer=new SpeechSynthesisUtterance(' ');
+  primer.lang='en-US';primer.volume=0;
+  synth.speak(primer);
+  speechPrimed=true;
+ }catch(_){speechPrimed=false}
+}
+function speak(word){
+ if(!('speechSynthesis'in window)||typeof SpeechSynthesisUtterance==='undefined')return;
+ try{
+  const synth=window.speechSynthesis;
+  synth.getVoices();
+  if(synth.speaking||synth.pending)synth.cancel();
+  const u=new SpeechSynthesisUtterance(String(word||''));
+  u.lang='en-US';u.rate=.92;u.volume=1;
+  // Call speak synchronously from the Enter key event after a correct answer.
+  synth.speak(u);
+ }catch(_){/* Speech is optional; gameplay must continue if iOS blocks audio. */}
+}
 let activeTargetId=null,fallSpeed=16,inputErrorTimer=null,reviewItems=[];
 function updateHUD(){ $('score').textContent=String(score).padStart(6,'0');$('combo').innerHTML=`${combo} <i>×${Math.max(1,combo)}</i>`;$('lives').textContent=String(missed);if(combo&&Date.now()<comboUntil)$('comboTime').textContent=Math.max(0,((comboUntil-Date.now())/1000)).toFixed(1)+'s';else $('comboTime').textContent='—';const remain=Math.max(0,600-Math.floor(elapsed));$('gameTimer').textContent=String(Math.floor(remain/60)).padStart(2,'0')+':'+String(remain%60).padStart(2,'0');$('wordCount').textContent=targets.length+' mục tiêu'}
 function letterIndices(word){return [...word].map((c,i)=>/[a-z0-9]/i.test(c)?i:-1).filter(i=>i>=0)}
@@ -22,7 +46,7 @@ function getComboDuration(){/* Seconds by falling-speed difficulty; never below 
  return Math.max(10,seconds);
 }
 function spawn(){if(!running||targets.length>=4||!vocab.length)return null;const lanes=lanePositions();const open=lanes.filter(x=>!targets.some(t=>Math.abs(t.x-x)<2&&t.y<175));if(!open.length)return null;const lane=open[Math.floor(Math.random()*open.length)];const entry=vocab[Math.floor(Math.random()*vocab.length)];const id=crypto.randomUUID(),el=document.createElement('div');const indices=letterIndices(entry.word),revealed=new Set();const hintPercent=Math.max(10,Math.min(50,Number($('hintPercent').value)||30));const hints=Math.min(Math.max(0,indices.length-1),Math.round(indices.length*hintPercent/100));const shuffled=indices.slice().sort(()=>Math.random()-.5);shuffled.slice(0,hints).forEach(i=>revealed.add(i));el.className='target';el.innerHTML=targetMarkup(entry,revealed);el.style.left=lane+'%';el.addEventListener('click',()=>selectTarget(targets.find(t=>t.id===id)));$('targets').appendChild(el);const t={id,entry,y:-125,x:lane,speed:fallSpeed,revealed,typed:new Set(),el,comboDeadline:0};targets.push(t);lastSpawnedTarget=t;if(!activeTarget())selectTarget(t);updateHUD();return t}
-function startGame(){const name=$('playerName').value.trim();if(name.length<2){toast('Tên người chơi cần ít nhất 2 ký tự.');$('playerName').focus();return}if(vocab.length<5){toast('Kho từ vựng cần ít nhất 5 từ.');return}score=0;combo=0;comboUntil=0;missed=0;elapsed=0;fallSpeed=Number($('fallSpeed').value)||9;$('playerName').blur();reviewItems=[];renderReview();targets.forEach(t=>t.el.remove());targets=[];lastSpawnedTarget=null;activeTargetId=null;$('projectiles').innerHTML='';running=true;lastFrame=performance.now();$('playerName').blur();$('startPanel').classList.add('hidden');$('gameOver').classList.add('hidden');$('reviewDock').classList.remove('review-expanded','review-collapsed');$('toggleReview').textContent='−';$('gameStatus').textContent='ĐANG CHIẾN ĐẤU · '+$('fallSpeed').selectedOptions[0].textContent.toUpperCase();$('feedback').textContent='Gõ chữ trực tiếp. Enter để xác nhận. Sai không bị giới hạn lượt.';updateHUD();cancelAnimationFrame(raf);spawn();raf=requestAnimationFrame(loop)}
+function startGame(){prepareSpeech();const name=$('playerName').value.trim();if(name.length<2){toast('Tên người chơi cần ít nhất 2 ký tự.');$('playerName').focus();return}if(vocab.length<5){toast('Kho từ vựng cần ít nhất 5 từ.');return}score=0;combo=0;comboUntil=0;missed=0;elapsed=0;fallSpeed=Number($('fallSpeed').value)||9;$('playerName').blur();reviewItems=[];renderReview();targets.forEach(t=>t.el.remove());targets=[];lastSpawnedTarget=null;activeTargetId=null;$('projectiles').innerHTML='';running=true;lastFrame=performance.now();$('playerName').blur();$('startPanel').classList.add('hidden');$('gameOver').classList.add('hidden');$('reviewDock').classList.remove('review-expanded','review-collapsed');$('toggleReview').textContent='−';$('gameStatus').textContent='ĐANG CHIẾN ĐẤU · '+$('fallSpeed').selectedOptions[0].textContent.toUpperCase();$('feedback').textContent='Gõ chữ trực tiếp. Enter để xác nhận. Sai không bị giới hạn lượt.';updateHUD();cancelAnimationFrame(raf);spawn();raf=requestAnimationFrame(loop)}
 function loop(ts){if(!running)return;const dt=Math.min(.05,(ts-lastFrame)/1000);lastFrame=ts;elapsed+=dt;if(elapsed>=600){elapsed=600;updateHUD();endGame();return}const arenaHeight=$('arena').clientHeight;const canSpawn=!targets.length||(lastSpawnedTarget&&!lastSpawnedTarget.spawnedNext&&lastSpawnedTarget.y>=arenaHeight*2/3);if(canSpawn&&targets.length<2){if(lastSpawnedTarget)lastSpawnedTarget.spawnedNext=true;spawn();}if(combo&&Date.now()>comboUntil){combo=0;updateHUD();$('feedback').textContent='Combo đã hết thời gian. Hãy bắt đầu chuỗi mới!'}for(let i=targets.length-1;i>=0;i--){const t=targets[i];t.y+=t.speed*dt;t.el.style.top=t.y+'px';
 // Bắt đầu thời gian combo khi toàn bộ block đã nằm trong vùng chơi.
 if(!t.comboDeadline&&t.y>=0&&t.y+t.el.offsetHeight<=arenaHeight){
@@ -94,10 +118,42 @@ $('startBtn').addEventListener('click',startGame);$('finishGame').addEventListen
 async function endGame(){if(!running)return;running=false;cancelAnimationFrame(raf);$('gameStatus').textContent='KẾT THÚC LƯỢT';$('finalLine').textContent=`${$('playerName').value.trim()} · ${score.toLocaleString('vi-VN')} điểm · Combo ${combo} · Bỏ lỡ ${missed} mục tiêu · ${reviewItems.length} từ cần ôn · ${Math.floor(elapsed/60)} phút ${Math.floor(elapsed%60)} giây`;$('gameOver').classList.remove('hidden');$('reviewDock').classList.add('review-expanded');if(score>Number(localStorage.getItem('vr_best_score')||0))localStorage.setItem('vr_best_score',String(score));try{await api('/api/score',{method:'POST',body:JSON.stringify({playerId,playerName:$('playerName').value.trim(),score,combo,duration:Math.round(elapsed),missed,runId:crypto.randomUUID()})});toast('Đã lưu thành tích lên bảng xếp hạng chung!')}catch(e){toast('Chưa đồng bộ được điểm: '+e.message)}}
 async function loadLeaderboard(){if(boardBusy)return;boardBusy=true;$('boardStatus').textContent='Đang tải…';try{const r=await api('/api/leaderboard?limit=50');const rows=r.items||[];$('leaderBody').innerHTML=rows.length?rows.map((x,i)=>`<tr><td class="rank">${i+1}</td><td><b>${esc(x.playerName)}</b></td><td>${Number(x.bestScore).toLocaleString('vi-VN')}</td><td>×${x.bestCombo}</td><td>${x.games}</td></tr>`).join(''):'<tr><td colspan="5">Chưa có thành tích. Hãy là người đầu tiên!</td></tr>';$('boardStatus').textContent=`${rows.length} người chơi · cập nhật trực tiếp`}catch(e){$('boardStatus').textContent='Chưa kết nối máy chủ';$('leaderBody').innerHTML=`<tr><td colspan="5">${esc(e.message)}. Hãy kiểm tra cấu hình Worker.</td></tr>`}finally{boardBusy=false}}
 $('refreshBoard').addEventListener('click',loadLeaderboard);
-function syncAdminUI(){const logged=!!adminToken;$('logoutBtn').classList.toggle('hidden',!logged);$('addWordBtn').disabled=!logged;$('loginStatus').textContent=logged?'Đã đăng nhập quản trị.':'Chưa đăng nhập.'}
+function syncAdminUI(){const logged=!!adminToken;$('logoutBtn').classList.toggle('hidden',!logged);$('addWordBtn').disabled=!logged;$('uploadBulk').disabled=!logged||!bulkEntries.length;$('loginStatus').textContent=logged?'Đã đăng nhập quản trị.':'Chưa đăng nhập.'}
 $('loginForm').addEventListener('submit',async e=>{e.preventDefault();$('loginStatus').textContent='Đang xác thực…';try{const r=await api('/api/admin/login',{method:'POST',body:JSON.stringify({password:$('adminPassword').value})});adminToken=r.token;sessionStorage.setItem('vr_admin_token',adminToken);$('adminPassword').value='';syncAdminUI();toast('Đăng nhập quản trị thành công.')}catch(err){$('loginStatus').textContent=err.message;adminToken='';sessionStorage.removeItem('vr_admin_token')}});
 $('logoutBtn').addEventListener('click',()=>{adminToken='';sessionStorage.removeItem('vr_admin_token');syncAdminUI();toast('Đã đăng xuất.')});
 $('addWordForm').addEventListener('submit',async e=>{e.preventDefault();if(!adminToken)return;const entry={tuVung:$('newWord').value.trim(),tuLoai:$('newPos').value.trim(),phienAm:$('newIpa').value.trim(),nghiaTiengViet:$('newMeaning').value.trim()};$('addWordBtn').disabled=true;$('addStatus').textContent='Đang ghi vào GitHub…';try{const r=await api('/api/admin/vocab',{method:'POST',headers:{Authorization:'Bearer '+adminToken},body:JSON.stringify(entry)});$('addStatus').textContent=`Đã thêm ${r.entry.tuVung} vào kho chung. Commit: ${r.commit||'thành công'}`;$('addWordForm').reset();await loadVocab();toast('Đã cập nhật kho từ vựng GitHub.')}catch(err){$('addStatus').textContent=err.message;if(/token|session|unauthorized/i.test(err.message)){adminToken='';sessionStorage.removeItem('vr_admin_token');syncAdminUI()}}finally{$('addWordBtn').disabled=!adminToken}});
+
+// Nhập hàng loạt theo định dạng cũ: 4 cột TAB.
+let bulkEntries=[];
+function parseBulkText(raw){
+ const lines=String(raw||'').replace(/^\uFEFF/,'').split(/\r?\n/),entries=[],errors=[],seen=new Set();
+ lines.forEach((line,index)=>{if(!line.trim())return;const cols=line.split('\t').map(x=>x.trim());
+  if(cols.length!==4){errors.push(`Dòng ${index+1}: cần đúng 4 cột TAB, hiện có ${cols.length} cột.`);return}
+  const [tuVung,tuLoai,phienAm,nghiaTiengViet]=cols;
+  if(!tuVung||!nghiaTiengViet){errors.push(`Dòng ${index+1}: thiếu từ tiếng Anh hoặc nghĩa tiếng Việt.`);return}
+  if(tuVung.length>120||nghiaTiengViet.length>300){errors.push(`Dòng ${index+1}: từ tối đa 120 ký tự, nghĩa tối đa 300 ký tự.`);return}
+  const key=norm(tuVung);if(seen.has(key)){errors.push(`Dòng ${index+1}: trùng từ "${tuVung}" trong file.`);return}seen.add(key);
+  entries.push({tuVung,tuLoai,phienAm,nghiaTiengViet});
+ });return {entries,errors};
+}
+function refreshBulkPreview(){
+ const parsed=parseBulkText($('bulkText').value);bulkEntries=parsed.entries;
+ $('bulkPreview').innerHTML=bulkEntries.slice(0,12).map((x,i)=>`<div class="bulk-row"><b>${i+1}. ${esc(x.tuVung)}</b><span>${esc(x.tuLoai)} · ${esc(x.phienAm)}</span><small>${esc(x.nghiaTiengViet)}</small></div>`).join('')+(bulkEntries.length>12?`<small>… và ${bulkEntries.length-12} từ khác</small>`:'');
+ $('bulkStatus').textContent=`Hợp lệ: ${bulkEntries.length} từ · Lỗi: ${parsed.errors.length} dòng`+(parsed.errors.length?'\n'+parsed.errors.slice(0,8).join('\n'):'');
+ $('uploadBulk').disabled=!adminToken||!bulkEntries.length||parsed.errors.length>0;return parsed;
+}
+$('bulkFile').addEventListener('change',async e=>{const file=e.target.files?.[0];if(!file)return;$('bulkText').value=await file.text();refreshBulkPreview()});
+$('bulkText').addEventListener('input',refreshBulkPreview);$('previewBulk').addEventListener('click',refreshBulkPreview);
+$('uploadBulk').addEventListener('click',async()=>{
+ if(!adminToken)return;const parsed=refreshBulkPreview();if(parsed.errors.length||!parsed.entries.length)return;
+ $('uploadBulk').disabled=true;$('previewBulk').disabled=true;$('bulkStatus').textContent=`Đang tải ${parsed.entries.length} từ lên kho chung…`;
+ try{const result=await api('/api/admin/vocab/bulk',{method:'POST',headers:{Authorization:'Bearer '+adminToken},body:JSON.stringify({entries:parsed.entries})});
+  $('bulkStatus').textContent=`Hoàn tất: thêm ${result.added} từ; bỏ qua ${result.skipped} từ đã tồn tại. Commit: ${result.commit||'thành công'}`;
+  $('bulkText').value='';$('bulkFile').value='';bulkEntries=[];$('bulkPreview').innerHTML='';await loadVocab();toast(`Đã thêm ${result.added} từ vào kho chung.`);
+ }catch(err){$('bulkStatus').textContent='Upload thất bại: '+err.message;if(/token|session|unauthorized/i.test(err.message)){adminToken='';sessionStorage.removeItem('vr_admin_token');syncAdminUI()}}
+ finally{$('previewBulk').disabled=false;$('uploadBulk').disabled=!adminToken||!bulkEntries.length}
+});
+
 function renderVocab(){const q=norm($('vocabSearch').value);const list=vocab.filter(x=>!q||norm([x.word,x.pos,x.ipa,x.meaning].join(' ')).includes(q));$('vocabBody').innerHTML=list.slice(0,300).map(x=>`<tr><td><b>${esc(x.word)}</b></td><td>${esc(x.pos)}</td><td>${esc(x.ipa)}</td><td>${esc(x.meaning)}</td></tr>`).join('')||'<tr><td colspan="4">Không tìm thấy từ phù hợp.</td></tr>';}
 $('vocabSearch').addEventListener('input',renderVocab);$('reloadVocab').addEventListener('click',loadVocab);$('loginForm').addEventListener('submit',()=>{});
 loadVocab();syncAdminUI();if('serviceWorker'in navigator&&location.protocol.startsWith('http'))window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));

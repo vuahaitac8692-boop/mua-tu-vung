@@ -136,3 +136,11 @@ Commit file `config.js` lên GitHub. Đợi GitHub Pages deploy xong, truy cập
 - Không còn giới hạn 3 mạng. Nhập sai hoặc bỏ lỡ từ không kết thúc lượt chơi; các từ đó được đưa vào danh sách ôn tập.
 - Điểm cơ bản mỗi từ đúng là 100, nhân với combo và hệ số tốc độ: Chậm ×1, Bình thường ×2, Nhanh ×3, Rất nhanh ×5.
 - Dùng nút **KẾT THÚC LƯỢT** ở thanh trên của màn chơi để chốt điểm và xem lại từ sai.
+
+
+## V14 – Nhập nhiều từ vựng
+- Chọn file `.txt`/`.tsv` hoặc dán danh sách nhiều dòng trong trang Quản trị.
+- Mỗi dòng gồm 4 cột TAB: English, Từ loại, IPA, Nghĩa tiếng Việt.
+- Có bước kiểm tra dữ liệu trước khi upload.
+- Worker ghi danh sách vào GitHub trong một commit; từ đã tồn tại được bỏ qua.
+- Endpoint: `POST /api/admin/vocab/bulk` (cần Bearer admin token).
