@@ -3064,5 +3064,71 @@
     "tuLoai": "",
     "phienAm": "",
     "nghiaTiengViet": "Liên quan đến"
+  },
+  {
+    "tuVung": "Appear",
+    "tuLoai": "Động từ",
+    "phienAm": "/əˈpɪər/",
+    "nghiaTiengViet": "Xuất hiện"
+  },
+  {
+    "tuVung": "Disappear",
+    "tuLoai": "Động từ",
+    "phienAm": "/ˌdɪsəˈpɪər/",
+    "nghiaTiengViet": "Biến mất"
+  },
+  {
+    "tuVung": "Expire",
+    "tuLoai": "Động từ",
+    "phienAm": "/ɪkˈspaɪər/",
+    "nghiaTiengViet": "Hết hạn"
+  },
+  {
+    "tuVung": "Grant",
+    "tuLoai": "Động từ",
+    "phienAm": "/ɡrænt/",
+    "nghiaTiengViet": "Ban tặng, cấp cho"
+  },
+  {
+    "tuVung": "Assign",
+    "tuLoai": "Động từ",
+    "phienAm": "/əˈsaɪn/",
+    "nghiaTiengViet": "Phân công"
+  },
+  {
+    "tuVung": "Award",
+    "tuLoai": "Động từ / Danh từ",
+    "phienAm": "/əˈwɔːrd/",
+    "nghiaTiengViet": "Tặng thưởng / Giải thưởng"
+  },
+  {
+    "tuVung": "Temporary worker",
+    "tuLoai": "Cụm danh từ",
+    "phienAm": "/ˈtɛmpəreri ˈwɜːrkər/",
+    "nghiaTiengViet": "Nhân viên thời vụ"
+  },
+  {
+    "tuVung": "Renovate",
+    "tuLoai": "Động từ",
+    "phienAm": "/ˈrɛnəveɪt/",
+    "nghiaTiengViet": "Nâng cấp, cải tạo"
+  },
+  {
+    "tuVung": "Liquid",
+    "tuLoai": "Danh từ",
+    "phienAm": "/ˈlɪkwɪd/",
+    "nghiaTiengViet": "Chất lỏng"
+  },
+  {
+    "tuVung": "Restrict",
+    "tuLoai": "Động từ",
+    "phienAm": "/rɪˈstrɪkt/",
+    "nghiaTiengViet": "Hạn chế"
+  },
+  {
+    "tuVung": "Comply with",
+    "tuLoai": "Cụm động từ",
+    "phienAm": "/kəmˈplaɪ wɪð/",
+    "nghiaTiengViet": "Tuân thủ"
   }
 ]
